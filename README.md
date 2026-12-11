@@ -24,6 +24,7 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2612.05381"><img src="https://img.shields.io/badge/arXiv-2612.05381-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv"></a>
   <a href="https://arxiv.org/pdf/2612.05381"><img src="https://img.shields.io/badge/Paper-PDF-2f6db5?style=for-the-badge" alt="Paper PDF"></a>
+  <a href="https://ffengc.github.io/CLoSe-WAM/"><img src="https://img.shields.io/badge/Project-Page-2e8b57?style=for-the-badge" alt="Project Page"></a>
 </p>
 
 <p align="center">
