@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLoSe-WAM: Closed-Loop Self-Correction for World-Action Driving Models</title>
+  <meta name="description" content="CLoSe-WAM corrects a driving world-action model with feedback from its own closed-loop driving: recovery demonstrations and counterfactual event pairs during training, online execution calibration at deployment.">
+  <meta property="og:title" content="CLoSe-WAM: Closed-Loop Self-Correction for World-Action Driving Models">
+  <meta property="og:description" content="Closed-loop self-correction for driving world-action models. 75.8 driving score on NavSafe.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ffengc.github.io/CLoSe-WAM/">
+  <meta property="og:image" content="https://ffengc.github.io/CLoSe-WAM/media/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/SourceSerif4-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="nav" id="top">
+  <div class="nav-inner">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>CLoSe-WAM</a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#problem">Problem</a>
+      <a href="#method">Method</a>
+      <a href="#driving">Driving</a>
+      <a href="#results">Results</a>
+      <a href="#analysis">Analysis</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+    <a class="nav-cta" href="https://arxiv.org/abs/2612.05381">arXiv</a>
+  </div>
+</header>
+
+<main>
+
+<!-- ================================================================ hero -->
+<section class="hero">
+  <div class="wrap narrow center">
+    <p class="eyebrow">World-action models &middot; Closed-loop driving</p>
+    <h1 class="title">CLoSe-WAM</h1>
+    <p class="subtitle"><b>C</b>losed-<b>Lo</b>op <b>Se</b>lf-Correction for World-Action Driving Models</p>
+    <p class="authors">
+      <span>Fengcheng Yu<sup>1</sup></span> <span>Dhruv Parikh<sup>1</sup></span> <span>Thang Vu<sup>2</sup></span> <span>Maulik Bhatt<sup>2</sup></span> <span>Yu Zeng<sup>3</sup></span> <span>Junjie Ye<sup>1</sup></span>
+      <br>
+      <span>Igor Vasiljevic<sup>3</sup></span> <span>Rowan Thomas McAllister<sup>3</sup></span> <span>Charles C Ochoa<sup>3</sup></span> <span>Yue Wang<sup>1&dagger;</sup></span> <span>Vitor Campagnolo Guizilini<sup>3&dagger;</sup></span>
+    </p>
+    <p class="affil">
+      <span><sup>1</sup>University of Southern California</span> <span><sup>2</sup>Woven by Toyota</span> <span><sup>3</sup>Toyota Research Institute</span>
+      <br><span class="muted"><sup>&dagger;</sup>Equal advising</span>
+    </p>
+    <div class="buttons">
+      <a class="btn btn-dark" href="https://arxiv.org/abs/2612.05381">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v4h4M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        Paper <span class="btn-sub">arXiv 2612.05381</span></a>
+      <a class="btn" href="https://arxiv.org/pdf/2612.05381">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        PDF</a>
+      <a class="btn" href="#bibtex">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7 4 12l4 5M16 7l4 5-4 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        BibTeX</a>
+    </div>
+  </div>
+
+  <div class="wrap wide">
+    <figure class="hero-media">
+      <div class="video-frame">
+        <video id="hero-video" src="media/scenarios/918b6721bcf75d38.mp4" poster="media/scenarios/918b6721bcf75d38_poster.jpg" muted loop playsinline autoplay preload="auto" aria-label="Base WAM and CLoSe-WAM in the same NavSafe scenario"></video>
+      </div>
+      <figcaption>
+        <span class="chip chip-base">Base WAM</span><span class="chip chip-ours">CLoSe-WAM</span>
+        Both 16B, same NavSafe scenario (Singapore, left turn), real time. Front camera on top, to-scale top-down view below.
+      </figcaption>
+    </figure>
+  </div>
+
+  <div class="wrap narrow">
+    <p class="lede">
+      A driving world-action model (WAM) trained on human logs sees the outcomes of the driver's actions, but never the consequences of its own plans.
+      <strong>CLoSe-WAM</strong> feeds those consequences back. While the WAM drives by itself, a <em>slow loop</em> retrains it on how to recover and how to respond to other road users;
+      at deployment, a <em>fast loop</em> corrects how its plans are executed.
+    </p>
+  </div>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num">75.8</div>
+        <div class="stat-label">driving score on NavSafe with the 16B model, the highest among the compared methods <span class="muted">(mean of three seeds)</span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">+27.3 <span class="slash">/</span> +25.7</div>
+        <div class="stat-label">driving score over the 4B and 16B base WAMs</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">60.7<span class="unit">%</span></div>
+        <div class="stat-label">success rate on NavSafe with the 16B model, up from 28.2% for its base WAM</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">64.6</div>
+        <div class="stat-label">driving score on Navhard-CL, up from 62.2, without the fast loop</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ abstract -->
+<section class="section" id="abstract">
+  <div class="wrap narrow">
+    <p class="eyebrow">Abstract</p>
+    <p class="abstract">
+      Driving world-action models (WAMs) jointly generate future video and vehicle trajectories. A WAM trained on human driving logs sees the outcomes of the driver's actions but receives no feedback on its own plans. We introduce CLoSe-WAM, which uses closed-loop self-correction to improve both the plans it generates and how closely the vehicle follows them. During training, the WAM drives in scenes reconstructed from real logs until a privileged teacher takes over. This slow loop trains the WAM on both the teacher's recovery trajectory and the video rendered along it. In a second round, we train on counterfactual pairs of drives through the same scene. For example, the teacher demonstrates how to respond both when a lead vehicle brakes and when it keeps moving. At deployment, the fast loop compares requested turns with measured heading changes and increases the lateral displacement of the next plan when the vehicle consistently turns less than requested. This calibration requires neither retraining nor a controller model. On the NavSafe closed-loop benchmark, our 16B model achieves a mean driving score of 75.8 across three evaluation seeds, setting a new state of the art for both world-action models and end-to-end planners.
+    </p>
+  </div>
+</section>
+
+<!-- ================================================================ problem -->
+<section class="section" id="problem">
+  <div class="wrap narrow">
+    <p class="eyebrow"><span class="num">01</span> The problem</p>
+    <h2>Trained on logs, never corrected by its own driving</h2>
+    <p>
+      Along a logged trajectory, the plans of a WAM follow the log, but they are never executed. When the same model drives the scene by itself,
+      the path it actually drives leaves the logged path, and nothing in the training data says how to come back.
+      Closed-loop self-correction feeds these consequences back: from an off-log state, either the model continues by itself, or a privileged teacher
+      takes over and returns to the log, and the teacher's recovery supervises the model.
+    </p>
+  </div>
+  <div class="wrap wide">
+    <figure class="paper-fig">
+      <img src="media/figs/fig1_real_v4.png" alt="Figure 1: plans along the log, the model's own drive leaving the log, and the teacher taking over from an off-log state" loading="lazy" width="2400" height="704">
+      <figcaption><b>Figure 1.</b> (a) Along a logged human trajectory, the plans of the model (dots) follow the log but are never executed. (b) When the same model drives the scene by itself, the path it actually drives (ribbon) leaves the logged path. (c) From an off-log state, either the model continues by itself or a privileged teacher takes over and returns to the log. A counterfactual pair, shown for another scene, differs only in the behavior of the lead car. All frames are rendered in a simulator reconstructed from real driving data.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================================================================ method -->
+<section class="section" id="method">
+  <div class="wrap narrow">
+    <p class="eyebrow"><span class="num">02</span> Method</p>
+    <h2>Feedback at two time scales</h2>
+    <p>
+      CLoSe-WAM starts from a base WAM that generates, in one denoising process, a plan for the next four seconds and a predicted future video.
+      The <span class="hl-slow">slow loop</span> corrects the plan itself: during training it updates the model in two rounds, and every sample supervises both the plan and the future video.
+      The <span class="hl-fast">fast loop</span> corrects the execution: during deployment the weights stay fixed, and the vehicle's measured motion adjusts the next plan before it is sent to the controller.
+    </p>
+  </div>
+  <div class="wrap wide">
+    <figure class="paper-fig">
+      <img src="media/figs/fig2_method_v5.png" alt="Figure 2: slow loop (recovery demonstrations, counterfactual event pairs, training objective) and fast loop (online execution calibration)" loading="lazy" width="2400" height="1115">
+      <figcaption><b>Figure 2.</b> CLoSe-WAM uses driving feedback during training (slow loop, a&ndash;c) and deployment (fast loop, d).</figcaption>
+    </figure>
+  </div>
+  <div class="wrap">
+    <div class="cards">
+      <article class="card">
+        <div class="card-top"><span class="tag tag-slow">Slow loop &middot; round 1</span></div>
+        <h3>Closed-loop recovery demonstrations</h3>
+        <p>The WAM drives for one to three seconds in a simulator reconstructed from the training logs, then a privileged teacher takes over. Every step after the handover becomes a sample: the teacher's plan, and the video rendered along the teacher's path. The demonstrations start exactly at the states the WAM reaches by itself.</p>
+      </article>
+      <article class="card">
+        <div class="card-top"><span class="tag tag-slow">Slow loop &middot; round 2</span></div>
+        <h3>Counterfactual event pairs</h3>
+        <p>A log contains each scene only once, so a model can fit a deceleration from other cues in the scene. Changing one vehicle's behavior creates an event scene and its twin, identical before the event: the teacher slows down when the lead vehicle brakes, and drives on when it does not.</p>
+      </article>
+      <article class="card">
+        <div class="card-top"><span class="tag tag-fast">Fast loop &middot; deployment</span></div>
+        <h3>Online execution calibration</h3>
+        <p>A tracking controller may complete only part of each requested turn, so the vehicle drifts to the outside of a curve. The fast loop compares the turns requested and completed in previous intervals, <span class="math">g = &Sigma;<sub>k</sub> a<sub>k</sub>r<sub>k</sub> / &Sigma;<sub>k</sub> a<sub>k</sub><sup>2</sup></span>, and scales the lateral coordinates of the next plan by <span class="math">m = clip(1/g, 1, m<sub>max</sub>)</span>. No retraining, no controller model.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ driving (dark stage) -->
+<section class="section stage" id="driving">
+  <div class="wrap narrow">
+    <p class="eyebrow"><span class="num">03</span> Closed-loop driving</p>
+    <h2>Same scenario, same start, two models</h2>
+    <p>
+      The base WAM and CLoSe-WAM (both 16B) drive the same NavSafe scenarios from the same start. Each video shows the two front cameras at the same simulation step
+      and, below them, a to-scale top-down view of each drive. The base WAM's panels stop where the benchmark ends its drive; the clip then follows CLoSe-WAM for four more seconds.
+    </p>
+  </div>
+  <div class="wrap wide">
+    <div class="legend" aria-label="Legend of the top-down views">
+      <span><i class="lg lg-base"></i>Base WAM</span>
+      <span><i class="lg lg-ours"></i>CLoSe-WAM</span>
+      <span><i class="lg lg-plan"></i>current plan (4 s)</span>
+      <span><i class="lg lg-log"></i>human log</span>
+      <span><i class="lg lg-agent"></i>other vehicles</span>
+      <span><i class="lg lg-ped"></i>pedestrians</span>
+      <span><i class="lg lg-road"></i>drivable area tested by the benchmark</span>
+    </div>
+    <figure class="player">
+      <div class="video-frame">
+        <video id="player-video" muted loop playsinline preload="none" controls></video>
+      </div>
+      <figcaption id="player-caption"></figcaption>
+    </figure>
+    <div class="thumbs" id="thumbs" role="tablist" aria-label="Scenarios"></div>
+    <p class="stage-note">Real time. Reruns of both models (seed 0) with saved camera frames, NavSafe v0.1.0. The top-down views draw the other road users from the scenario log.</p>
+  </div>
+</section>
+
+<!-- ================================================================ results -->
+<section class="section" id="results">
+  <div class="wrap narrow">
+    <p class="eyebrow"><span class="num">04</span> Results</p>
+    <h2>NavSafe closed-loop benchmark</h2>
+    <p>
+      NavSafe contains 280 closed-loop scenarios that cover 28 event types; the benchmark's tracking controller executes each plan, and the model replans every 0.5&nbsp;s.
+      We apply CLoSe-WAM to two base WAMs, with 4B and 16B parameters.
+    </p>
+  </div>
+  <div class="wrap">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Driving score on NavSafe</h3>
+        <span class="panel-sub">mean of three seeds; <span class="dagger">&dagger;</span> single seed</span>
+      </div>
+      <div id="chart-navsafe" class="chart" role="img" aria-label="Bar chart of the NavSafe driving scores"></div>
+      <details class="more">
+        <summary>All metrics of Table 1</summary>
+        <div class="table-wrap"><table id="table-navsafe" class="tbl"></table></div>
+        <p class="small muted">All metrics follow the benchmark. The gain over each base WAM is given next to its driving score.</p>
+      </details>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Navhard-CL</h3>
+        <span class="panel-sub">Navhard-Base set (421 scenarios); observations rendered by a video model; CLoSe-WAM without the fast loop</span>
+      </div>
+      <div class="table-wrap"><table id="table-navhard" class="tbl tbl-bars"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ analysis -->
+<section class="section" id="analysis">
+  <div class="wrap narrow">
+    <p class="eyebrow"><span class="num">05</span> Analysis</p>
+    <h2>What each part contributes</h2>
+    <p>All ablations use the 4B model and a single seed.</p>
+  </div>
+
+  <!-- recovery -->
+  <div class="wrap">
+    <div class="sub">
+      <div class="sub-text">
+        <span class="tag tag-slow">Slow loop &middot; round 1</span>
+        <h3>Recovery demonstrations teach the WAM to come back</h3>
+        <p>Training on closed-loop recovery demonstrations raises the driving score of the base WAM from 43.7 to 55.5 and its success rate from 15.4% to 37.1% (without calibration). Teacher-driven episodes only, or recovery data synthesized offline around the log, do not help.</p>
+      </div>
+      <div id="chart-round1" class="chart" role="img" aria-label="Driving score with different training data in the first round"></div>
+    </div>
+  </div>
+  <div class="wrap wide">
+    <div class="push-grid">
+      <figure class="clip">
+        <div class="video-frame light"><video src="media/push/push_b4562aba.mp4" poster="media/push/push_b4562aba_poster.jpg" muted loop playsinline preload="none" data-autoplay></video></div>
+        <figcaption>Base WAM and the WAM trained on recovery demonstrations (4B), pushed to the right in a held-out scene. Five seconds after the push, the base WAM is 5.4&nbsp;m from the logged path; the trained WAM is back within 0.1&nbsp;m.</figcaption>
+      </figure>
+      <figure class="clip">
+        <div class="video-frame light"><video src="media/push/push_d4186894.mp4" poster="media/push/push_d4186894_poster.jpg" muted loop playsinline preload="none" data-autoplay></video></div>
+        <figcaption>The same two models pushed to the left in another held-out scene. Five seconds after the push, the base WAM is 2.0&nbsp;m from the logged path; the trained WAM is back within 0.2&nbsp;m.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure class="paper-fig two">
+      <div class="two-imgs">
+        <img src="media/figs/fig4_push_v5_a.png" alt="Figure 4a: poses after the same lateral push, base WAM and trained WAM" loading="lazy">
+        <img src="media/figs/fig4_push_v5_b.png" alt="Figure 4b: median share of the offset that remains after the push" loading="lazy">
+      </div>
+      <figcaption><b>Figure 4.</b> Response to the same lateral push of about 1.1&nbsp;m, applied for two seconds, in 35 held-out scenes (once to each side). (a) Poses recorded in one scene, once per second; the road is straightened along the human log. (b) Five seconds after the push, the median remaining offset is 89% for the base WAM and 13% for the WAM trained on the demonstrations.</figcaption>
+    </figure>
+  </div>
+
+  <!-- pairs -->
+  <div class="wrap">
+    <div class="sub">
+      <div class="sub-text">
+        <span class="tag tag-slow">Slow loop &middot; round 2</span>
+        <h3>Twin scenes make the response depend on the event</h3>
+        <p>On the three NavSafe sets with inserted actors (a road user ahead brakes, cuts in, or crosses; the same road user without acting; and scenarios with inserted actors or objects), training on counterfactual event pairs raises the driving score on all three, most clearly when the event occurs (44.8 to 53.0). The same event scenes without their twins leave it at 45.3. Evaluated with calibration.</p>
+      </div>
+      <div id="chart-round2" class="chart" role="img" aria-label="Driving score on three NavSafe sets with different event data"></div>
+    </div>
+  </div>
+
+  <!-- calibration -->
+  <div class="wrap">
+    <div class="sub">
+      <div class="sub-text">
+        <span class="tag tag-fast">Fast loop</span>
+        <h3>Calibration completes the turns, also for other planners</h3>
+        <p>Without calibration, the vehicle completes about half of each planned turn. Calibration restores the turn and reduces the drives that leave the road. It needs no retraining, so it also applies to planners that were not trained with the slow loop.</p>
+      </div>
+      <div id="chart-calib" class="chart" role="img" aria-label="Driving score without and with execution calibration for seven planners"></div>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure class="paper-fig two">
+      <div class="two-imgs">
+        <img src="media/figs/fig5_calib_v4_a.png" alt="Figure 5a: the same WAM without and with calibration in one NavSafe scenario" loading="lazy">
+        <img src="media/figs/fig5_calib_v4_b.png" alt="Figure 5b: median measured turn against planned turn" loading="lazy">
+      </div>
+      <figcaption><b>Figure 5.</b> Turning of the same WAM without and with execution calibration. (a) Poses recorded in one NavSafe scenario, every two seconds; the drive without calibration ends at the labeled time. (b) Median measured turn against the turn planned by the WAM before scaling, over all replanning intervals; the percentages give the median share of the planned turn that is completed.</figcaption>
+    </figure>
+    <figure class="paper-fig">
+      <img src="media/figs/figA_calib_planners_v4_5cols.png" alt="Calibration applied to LTF, SparseDriveV2 and SimWAM in five NavSafe scenarios" loading="lazy" width="2400" height="1322">
+      <figcaption><b>Execution calibration on other planners</b> <span class="badge-new">additional result</span>. LTF, SparseDriveV2, and SimWAM without and with calibration in five NavSafe scenarios. The drive without calibration ends at the labeled time when the vehicle leaves the drivable area (white cross; the part outside in dark red); with calibration, all fifteen drives reach the goal.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================================================================ bibtex -->
+<section class="section" id="bibtex">
+  <div class="wrap narrow">
+    <p class="eyebrow"><span class="num">06</span> Citation</p>
+    <h2>BibTeX</h2>
+    <div class="bib">
+      <button class="copy" type="button" data-copy="#bib-text">Copy</button>
+<pre id="bib-text">@article{yu2026closewam,
+  title   = {CLoSe-WAM: Closed-Loop Self-Correction for World-Action Driving Models},
+  author  = {Yu, Fengcheng and Parikh, Dhruv and Vu, Thang and Bhatt, Maulik and Zeng, Yu and Ye, Junjie and Vasiljevic, Igor and McAllister, Rowan Thomas and Ochoa, Charles C and Wang, Yue and Guizilini, Vitor Campagnolo},
+  journal = {arXiv preprint arXiv:2612.05381},
+  year    = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>CLoSe-WAM &middot; 2026</span>
+    <span class="muted">Results marked &ldquo;additional result&rdquo; are not in the arXiv version (v1).</span>
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/main.js"></script>
+</body>
+</html>
